@@ -44,6 +44,7 @@ jobs:
       # Run MLflow Project
       - name: Run MLflow Project
         run: |
+          cd MLProject
           mlflow run . --env-manager=local
 
       # Upload training artifacts
@@ -52,6 +53,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-detection-mlflow-artifacts
-          path: mlruns/
+          path: MLProject/mlruns/
           if-no-files-found: warn
           retention-days: 30
