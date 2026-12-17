@@ -1,0 +1,7 @@
+
+smenv/
+venv/
+__pycache__/
+*.pyc
+mlruns/
+.DS_Store

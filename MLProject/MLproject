@@ -1,0 +1,6 @@
+
+name: smoke-detection-iot
+
+entry_points:
+  main:
+    command: "python modelling.py"
