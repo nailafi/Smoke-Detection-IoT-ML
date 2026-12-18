@@ -1,7 +1,18 @@
-
-smenv/
-venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+smenv/
+
+# MLflow local tracking
 mlruns/
+
+# Temporary files
+*.log
 .DS_Store
+
+# Generated Docker image
+*.tar
