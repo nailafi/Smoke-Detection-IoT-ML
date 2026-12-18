@@ -1,25 +1,32 @@
+import os
 import pandas as pd
 import mlflow
 import mlflow.sklearn
+
 from pathlib import Path
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score,
-    f1_score, classification_report, confusion_matrix
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    classification_report,
+    confusion_matrix
 )
 
-# Konfigurasi
+# Konfigurasi direktori
 BASE_DIR = Path(__file__).resolve().parent
-
 data_path = BASE_DIR/"smoke_detection_iot_preprocessing.csv"
 target = "Fire Alarm"
 
-# Menggunakan penyimpanan MLflow lokal
-mlflow.set_tracking_uri("file:./mlruns")
+# Konfigurasi tracking
+project_run_id = os.environ.get("MLFLOW_RUN_ID")
 
-# Nama eksperimen
-mlflow.set_experiment("Smoke-Detection-IoT")
+if not project_run_id:
+    # Konfigurasi untuk eksekusi langsung di luar MLflow Project
+    mlflow.set_tracking_uri("file:./mlruns")
+    mlflow.set_experiment("Smoke-Detection-IoT")
 
 # Mengaktifkan MLflow Autolog
 mlflow.sklearn.autolog(log_models=True)
@@ -31,19 +38,19 @@ print("Dataset berhasil dimuat.")
 print("Ukuran dataset:", df.shape)
 print(df.head())
 
-# Memastikan target tersedia
+# Validasi target
 if target not in df.columns:
-    raise ValueError(f"kolom target '{target} tidak ditemukan.")
+    raise ValueError(f"Kolom target '{target}' tidak ditemukan.")
 
 # Memisahkan fitur dan target
 x = df.drop(columns=[target])
 y = df[target]
 
-# Memastikan seluruh fitur numerik
+# Validasi fitur numerik
 if not all(pd.api.types.is_numeric_dtype(x[col]) for col in x.columns):
     raise ValueError("Masih terdapat fitur yang bukan numerik.")
 
-# Memastikan target 0 dan 1
+# Validasi target biner
 if not set(y.unique()).issubset({0, 1}):
     raise ValueError("Target harus berlabel 0 dan 1.")
 
@@ -53,22 +60,32 @@ print(y.value_counts())
 
 # Membagi dataset
 x_train, x_test, y_train, y_test = train_test_split(
-    x, y, test_size=0.2,
-    random_state=42, stratify=y
+    x,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
 )
 
 print("Jumlah data training:", len(x_train))
-print("Jumlah data testing :", len(x_test))
+print("Jumlah data testing:", len(x_test))
 
-# Build model
+# Membangun model
 model = RandomForestClassifier(
     n_estimators=100,
     random_state=42,
     n_jobs=-1
 )
 
-# MLflow autolog
-with mlflow.start_run(run_name="RandomForest-Baseline", nested=True):
+# Menggunakan run dari MLflow Project jika tersedia.
+if project_run_id:
+    run_context = mlflow.start_run(run_id=project_run_id)
+else:
+    run_context = mlflow.start_run(
+        run_name="RandomForest-Baseline"
+    )
+
+with run_context:
 
     # Melatih model
     model.fit(x_train, y_train)
@@ -82,25 +99,27 @@ with mlflow.start_run(run_name="RandomForest-Baseline", nested=True):
     recall = recall_score(y_test, y_pred, zero_division=0)
     f1 = f1_score(y_test, y_pred, zero_division=0)
 
-    print("Hasil Evaluasi Model")
+    print("\nHasil Evaluasi Model")
     print(f"Accuracy : {accuracy:.4f}")
     print(f"Precision: {precision:.4f}")
     print(f"Recall   : {recall:.4f}")
     print(f"F1-Score : {f1:.4f}")
 
-    # Logging test metriks ke MLflow
+    # Logging metrik pengujian
     mlflow.log_metric("test_accuracy", accuracy)
     mlflow.log_metric("test_precision", precision)
     mlflow.log_metric("test_recall", recall)
     mlflow.log_metric("test_f1_score", f1)
 
-    # Menyimpan evaluasi artifact
+    # Menyiapkan direktori artifact
     artifact_dir = BASE_DIR/"artifacts"
     artifact_dir.mkdir(exist_ok=True)
 
     # Classification report
     report = classification_report(
-        y_test, y_pred, zero_division=0
+        y_test,
+        y_pred,
+        zero_division=0
     )
 
     report_path = artifact_dir/"classification_report.txt"
@@ -129,6 +148,7 @@ with mlflow.start_run(run_name="RandomForest-Baseline", nested=True):
     # Logging artifact
     mlflow.log_artifact(str(report_path))
     mlflow.log_artifact(str(cm_path))
-    print("Metrik dan evaluasi artifak berhasil dicatat.")
 
-print("Training selesai. Periksa hasil eksperimen di MLflow UI.")
+    print("Metrik dan artifact berhasil dicatat.")
+
+print("Training selesai.")
