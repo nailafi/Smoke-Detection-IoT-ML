@@ -68,7 +68,7 @@ model = RandomForestClassifier(
 )
 
 # MLflow autolog
-with mlflow.start_run(run_name="RandomForest-Baseline"):
+with mlflow.start_run(run_name="RandomForest-Baseline", nested=True):
 
     # Melatih model
     model.fit(x_train, y_train)
